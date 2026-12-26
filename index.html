@@ -581,6 +581,7 @@ function vSummary(v){const l=S.logs.find(x=>x.id===v.id);if(!l)return header('Wo
   <div class="mut sm">${prev?'vs previous · last completed '+fd(prev.date,1):'First time logging this workout'}</div>
   <div class="g2" style="margin:14px 0"><div class="card" style="margin:0"><div class="xs mut">${vv?'VOLUME':'SETS'}</div><div class="big" style="font-size:22px">${vv?Math.round(vv).toLocaleString()+' kg':l.exercises.reduce((a,e)=>a+e.sets.length,0)}</div>${pct!==null?`<div class="sm" style="color:${pct>=0?'var(--ok)':'var(--bad)'}">${pct>=0?'↗ +':'↘ '}${pct}%</div>`:''}</div>
   <div class="card" style="margin:0"><div class="xs mut">DURATION</div><div class="big" style="font-size:22px">${l.dur?l.dur+' min':'–'}</div>${prev&&prev.dur&&l.dur?`<div class="sm mut">${l.dur-prev.dur>=0?'+':''}${l.dur-prev.dur}m</div>`:''}</div></div>
+  ${fitCard(l)}
   <h3>${l.exercises.length} Exercises</h3>
   ${l.exercises.map((e,i)=>{const pe=prev&&prev.exercises.find(x=>x.ex===e.ex);const pv=pe&&vol(pe.sets)?Math.round((vol(e.sets)/vol(pe.sets)-1)*100):null;
    return `<div class="card"><div class="row"><div class="sp"><div class="b">${esc(exName(e.ex))}</div>${prev&&!pe?'<span class="pill g">+ ADDED</span>':pv!==null?`<span class="pill ${pv>=0?'g':''}">${pv>=0?'+':''}${pv}% volume vs. last time</span>`:''}</div><button class="ib" data-a="editSession" data-id="${l.id}" data-i="${i}">✎</button></div>
@@ -957,7 +958,7 @@ function coachTiles(d){
 
 /* calories out: flat estimate for rest or gym day, shifted by steps, then corrected from the weight trend */
 function baseOut(d){const c=CP(),x=S.daily[d]||{};const l=logOn(d);
-  return (l&&!l.mob?c.burn.gym:c.burn.rest)+(x.steps!=null&&d<today()?(x.steps-8000)*0.035:0)}
+  return ((l&&!l.mob)||fitDay(d).length?c.burn.gym:c.burn.rest)+(x.steps!=null&&d<today()?(x.steps-8000)*0.035:0)}
 function slope(endD,span){const pts=[];for(let i=0;i<span;i++){const d=addDays(endD,-i);if(S.weights[d])pts.push([-i,S.weights[d]])}
   if(pts.length<4||pts[0][0]-pts[pts.length-1][0]<10)return null;
   const mx=pts.reduce((a,p)=>a+p[0],0)/pts.length,my=pts.reduce((a,p)=>a+p[1],0)/pts.length;
@@ -982,9 +983,9 @@ function coachProg(){
   if(!CP())return `<div class="card"><div class="b">Meal plan and tracking</div><div class="sm mut">Import your coach pack in Settings to turn these on.</div></div>`;
   const t=today(),c=CP(),g=c.goal,T=c.targets,k=calib();
   const rows=[...Array(14)].map((_,i)=>addDays(t,-i)).map(d=>{const f=dayFood(d),x=S.daily[d]||{},l=logOn(d);
-    const has=f.n||x.steps!=null||S.weights[d]||l;if(!has)return null;
+    const wf=fitDay(d),has=f.n||x.steps!=null||S.weights[d]||l||wf.length;if(!has)return null;
     const out=Math.round((baseOut(d)+k)/10)*10,inn=f.n?Math.round(f.kcal):null;
-    return{d,wt:S.weights[d],inn,p:f.n?Math.round(f.p):null,out,def:inn!==null&&fullDay(d)?out-inn:null,steps:x.steps,gym:!!(l&&!l.mob),sleep:x.sleep}}).filter(Boolean);
+    return{d,wt:S.weights[d],inn,p:f.n?Math.round(f.p):null,out,def:inn!==null&&fullDay(d)?out-inn:null,steps:x.steps,gym:!!((l&&!l.mob)||wf.length),mins:wf.reduce((a,w)=>a+w.min,0),sleep:x.sleep}}).filter(Boolean);
   const avg=key=>{const v=rows.filter(r=>r.d>=addDays(t,-6)&&r[key]!=null).map(r=>r[key]);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
   const sh=(v,dp=0)=>v==null?'–':(+v).toFixed(dp);
   const wk=slope(t,21),chk=weeklyCheck(),lw=lastWeight(t),wa=lastWaist(t);
@@ -1002,7 +1003,7 @@ function coachProg(){
     ${['Front Squat','Barbell Deadlift','Flat Dumbbell Press','Pull-Ups'].map(n=>{const x=lift(n);return `<div class="kv"><span class="mut">${x[0]}</span><span>${x[1]}${x[1]==='–'?'':x[0]==='Pull-Ups'?' reps':' kg'}</span></div>`}).join('')}</div>
   <div class="card"><div class="xs mut">DAILY LOG · LAST 14 DAYS</div>
     <div style="overflow-x:auto;margin-top:8px"><table class="clog"><tr><th>Date</th><th>Kg</th><th>In</th><th>Protein</th><th>Out</th><th>Deficit</th><th>Steps</th><th>Gym</th><th>Sleep</th></tr>
-    ${rows.map(r=>`<tr><td>${fd(r.d)}</td><td>${sh(r.wt,1)}</td><td>${sh(r.inn)}</td><td>${sh(r.p)}</td><td>${r.out}</td><td>${sh(r.def)}</td><td>${r.steps!=null?r.steps.toLocaleString():'–'}</td><td>${r.gym?'✓':''}</td><td>${sh(r.sleep,1)}</td></tr>`).join('')||'<tr><td colspan="9">Nothing logged yet</td></tr>'}
+    ${rows.map(r=>`<tr><td>${fd(r.d)}</td><td>${sh(r.wt,1)}</td><td>${sh(r.inn)}</td><td>${sh(r.p)}</td><td>${r.out}</td><td>${sh(r.def)}</td><td>${r.steps!=null?r.steps.toLocaleString():'–'}</td><td>${r.gym?'✓'+(r.mins?' '+r.mins+'m':''):''}</td><td>${sh(r.sleep,1)}</td></tr>`).join('')||'<tr><td colspan="9">Nothing logged yet</td></tr>'}
     <tr class="avg"><td>7-day avg</td><td>${sh(avg('wt'),1)}</td><td>${sh(avg('inn'))}</td><td>${sh(avg('p'))}</td><td>${sh(avg('out'))}</td><td>${sh(avg('def'))}</td><td>${avg('steps')==null?'–':Math.round(avg('steps')).toLocaleString()}</td><td>${rows.filter(r=>r.d>=addDays(t,-6)&&r.gym).length}</td><td>${sh(avg('sleep'),1)}</td></tr></table></div>
     <div class="xs mut" style="margin-top:8px">Out is an estimate${k?', corrected by '+(k>0?'+':'')+Math.round(k)+' kcal from your weight trend':'; it corrects itself after about 2 weeks of logs'}. Deficit shows only for fully logged days.${wk!==null?' Weight trend: '+(wk*7>0?'+':'')+(wk*7).toFixed(2)+' kg a week.':''}</div>${gButton()}</div>
   <div class="card"><div class="xs mut">WAIST (in)</div>${line(wpts,{})}<button class="btn dim" data-a="cWaist" data-d="${t}">Log waist</button><div class="xs mut" style="margin-top:6px">A reminder appears on the Today tab every Sunday.</div></div>
@@ -1031,7 +1032,7 @@ let gToken=null,gExp=0,gBusy=false,gMsg='';
 const gRedraw=()=>{render();if(ui.sheet)renderSheet()};
 const gSay=m=>{gMsg=m;gBusy=false;gRedraw()};
 function gButton(){gLoad();return `<button class="btn" style="margin-top:10px" data-a="gSync">${gBusy?'Syncing…':'⟳ Sync from Google Health'}</button>
-  <div class="xs mut" style="margin-top:6px">${esc(gMsg||(S.gsync?'Last synced '+S.gsync:'Fills steps and sleep for the last 14 days.'))}</div>`}
+  <div class="xs mut" style="margin-top:6px">${esc(gMsg||(S.gsync?'Last synced '+S.gsync:'Fills steps, sleep and weights sessions for the last 14 days.'))}</div>`}
 A.gSync=()=>{if(gBusy)return;
   if(gToken&&Date.now()<gExp)return gPull();
   if(!gReady()){gLoad();return gSay('Still loading Google sign-in. Check you are online and tap again.')}
@@ -1058,13 +1059,31 @@ async function gSleep(from,to){const mins={};let pageToken,guard=0;
       const day=new Date(Date.parse(iv.endTime)+(parseFloat(iv.endUtcOffset)||0)*1000).toISOString().slice(0,10);mins[day]=(mins[day]||0)+m}
     pageToken=j.nextPageToken}while(pageToken&&++guard<10);
   return mins}
+const isStrength=x=>/WEIGHT|STRENGTH|POWERLIFT/i.test(x.type+' '+x.name)&&!/WALK/i.test(x.type+' '+x.name);
+async function gExercise(from,to){const out={};let pageToken,guard=0;
+  do{const q=new URLSearchParams({filter:`exercise.interval.civil_start_time >= "${from}T00:00:00" AND exercise.interval.civil_start_time < "${to}T00:00:00"`,pageSize:'25'});
+    if(pageToken)q.set('pageToken',pageToken);
+    const j=await gCall(GAPI+'exercise/dataPoints:reconcile?'+q);
+    for(const p of j.dataPoints||[]){const e=p.exercise,iv=e&&e.interval;if(!iv||!iv.startTime)continue;
+      const local=new Date(Date.parse(iv.startTime)+(parseFloat(iv.startUtcOffset)||0)*1000).toISOString();
+      const secs=parseFloat(e.activeDuration)||(Date.parse(iv.endTime)-Date.parse(iv.startTime))/1000||0,m=e.metricsSummary||{},day=local.slice(0,10);
+      (out[day]=out[day]||[]).push({type:e.exerciseType||'',name:e.displayName||e.exerciseType||'Exercise',at:local.slice(11,16),min:Math.round(secs/60),
+        kcal:m.caloriesKcal?Math.round(num(m.caloriesKcal)):null,hr:m.averageHeartRateBeatsPerMinute?Math.round(num(m.averageHeartRateBeatsPerMinute)):null})}
+    pageToken=j.nextPageToken}while(pageToken&&++guard<10);
+  return out}
+const fitDay=d=>((S.daily[d]||{}).fit||[]).filter(isStrength);
+const fitText=x=>[x.at,x.min+' min',x.kcal!=null?x.kcal+' kcal':'',x.hr!=null?'avg '+x.hr+' bpm':''].filter(Boolean).join(' · ');
+/* shown on a completed workout: the watch's session(s) for that date */
+function fitCard(l){const f=fitDay(l.date);if(l.mob||!f.length)return '';
+  return `<div class="card"><div class="xs mut">FROM YOUR WATCH · GOOGLE HEALTH</div>${f.map(x=>`<div class="kv"><span>${esc(x.name)}</span><span class="sm">${fitText(x)}</span></div>`).join('')}<div class="xs mut" style="margin-top:6px">Watch calories tend to run high, so they are not used in your calorie maths.</div></div>`}
 async function gPull(){gBusy=true;gMsg='';gRedraw();
-  const to=addDays(today(),1),from=addDays(today(),-13);const fails=[];let ns=0,nl=0;
+  const to=addDays(today(),1),from=addDays(today(),-13);const fails=[];let ns=0,nl=0,nw=0;
   try{const st=await gSteps(from,to);for(const d in st){dly(d).steps=st[d];ns++}}catch(e){fails.push('Steps failed ('+e.message+')')}
   try{const sl=await gSleep(from,to);for(const d in sl){dly(d).sleep=r1(sl[d]/60);nl++}}catch(e){fails.push('Sleep failed ('+e.message+')')}
-  if(ns||nl){const n=new Date();S.gsync=fd(today())+', '+pad(n.getHours())+':'+pad(n.getMinutes());save()}
-  if(ui.sheet&&ui.sheet.t==='csteps'){gBusy=false;gMsg=fails.join('. ')||`Synced: steps for ${ns} days, sleep for ${nl} nights.`;render();renderSheet();return}
-  gSay(fails.join('. ')||`Synced: steps for ${ns} days, sleep for ${nl} nights.`)}
+  try{const ex=await gExercise(from,to);for(let i=0;i<14;i++){const d=addDays(today(),-i);if(ex[d]){dly(d).fit=ex[d];nw+=ex[d].filter(isStrength).length}else if(S.daily[d])delete S.daily[d].fit}}catch(e){fails.push('Workouts failed ('+e.message+')')}
+  if(ns||nl||nw){const n=new Date();S.gsync=fd(today())+', '+pad(n.getHours())+':'+pad(n.getMinutes());save()}
+  if(ui.sheet&&ui.sheet.t==='csteps'){gBusy=false;gMsg=fails.join('. ')||`Synced: steps for ${ns} days, sleep for ${nl} nights, ${nw} weights sessions.`;render();renderSheet();return}
+  gSay(fails.join('. ')||`Synced: steps for ${ns} days, sleep for ${nl} nights, ${nw} weights sessions.`)}
 
 /* scale an ingredient line (written for 2 adults + 1 child = 2.5 portions) */
 function scaleIng(txt,f){if(f===1)return txt;
