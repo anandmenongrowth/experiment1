@@ -1025,7 +1025,7 @@ function coachPlanned(d,slot){
       <div class="row" style="margin-top:8px;gap:14px"><button class="btn sm2" data-a="cAte" data-d="${d}" data-i="${i}">✓ I ate this</button>${recipe}</div></div>`}).join('')}
 
 /* Google Health sync: browser-only sign-in; the access token is held in memory and never saved */
-const APPV=16;
+const APPV=17;
 const GCID='810373030095-lssjam3njmu4muq1fk2mku7it1rp4i4h.apps.googleusercontent.com';
 const GSCOPE='https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly https://www.googleapis.com/auth/googlehealth.sleep.readonly';
 const GAPI='https://health.googleapis.com/v4/users/me/dataTypes/';
@@ -1090,7 +1090,7 @@ async function gPull(){gBusy=true;gMsg='';gRedraw();
 
 /* weekly menu: days down, meals across, shareable as a picture */
 const MCOLS=['Breakfast','Lunch','Snacks','Dinner'];
-function menuWeek(){const s=addDays(today(),-dateOf(today())+(ui.mw||0)*7);
+function menuWeek(){const s=addDays(today(),-((dateOf(today())+6)%7)+(ui.mw||0)*7);
   return[...Array(7)].map((_,i)=>{const d=addDays(s,i),n=d>=CP().start?dayNo(d):0;
     return{d,n,meals:MCOLS.map(slot=>{if(!n)return null;const i=CP().days[n-1].findIndex(m=>m.slot===slot);if(i<0)return null;
       return{i,name:CP().days[n-1][i].name.replace('Overnight oats: ','Oats: ')}})}})}
