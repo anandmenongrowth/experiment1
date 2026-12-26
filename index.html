@@ -1023,6 +1023,7 @@ function coachPlanned(d,slot){
       <div class="row" style="margin-top:8px;gap:14px"><button class="btn sm2" data-a="cAte" data-d="${d}" data-i="${i}">✓ I ate this</button>${recipe}</div></div>`}).join('')}
 
 /* Google Health sync: browser-only sign-in; the access token is held in memory and never saved */
+const APPV=15;
 const GCID='810373030095-lssjam3njmu4muq1fk2mku7it1rp4i4h.apps.googleusercontent.com';
 const GSCOPE='https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly https://www.googleapis.com/auth/googlehealth.sleep.readonly';
 const GAPI='https://health.googleapis.com/v4/users/me/dataTypes/';
@@ -1032,7 +1033,7 @@ let gToken=null,gExp=0,gBusy=false,gMsg='';
 const gRedraw=()=>{render();if(ui.sheet)renderSheet()};
 const gSay=m=>{gMsg=m;gBusy=false;gRedraw()};
 function gButton(){gLoad();return `<button class="btn" style="margin-top:10px" data-a="gSync">${gBusy?'Syncing…':'⟳ Sync from Google Health'}</button>
-  <div class="xs mut" style="margin-top:6px">${esc(gMsg||(S.gsync?'Last synced '+S.gsync:'Fills steps, sleep and weights sessions for the last 14 days.'))}</div>`}
+  <div class="xs mut" style="margin-top:6px">${esc(gMsg||(S.gsync?'Last synced '+S.gsync:'Fills steps, sleep and weights sessions for the last 14 days.'))} · version ${APPV}</div>`}
 A.gSync=()=>{if(gBusy)return;
   if(gToken&&Date.now()<gExp)return gPull();
   if(!gReady()){gLoad();return gSay('Still loading Google sign-in. Check you are online and tap again.')}
@@ -1077,13 +1078,13 @@ const fitText=x=>[x.at,x.min+' min',x.kcal!=null?x.kcal+' kcal':'',x.hr!=null?'a
 function fitCard(l){const f=fitDay(l.date);if(l.mob||!f.length)return '';
   return `<div class="card"><div class="xs mut">FROM YOUR WATCH · GOOGLE HEALTH</div>${f.map(x=>`<div class="kv"><span>${esc(x.name)}</span><span class="sm">${fitText(x)}</span></div>`).join('')}<div class="xs mut" style="margin-top:6px">Watch calories tend to run high, so they are not used in your calorie maths.</div></div>`}
 async function gPull(){gBusy=true;gMsg='';gRedraw();
-  const to=addDays(today(),1),from=addDays(today(),-13);const fails=[];let ns=0,nl=0,nw=0;
+  const to=addDays(today(),1),from=addDays(today(),-13);const fails=[];let ns=0,nl=0,nw=0,found='';
   try{const st=await gSteps(from,to);for(const d in st){dly(d).steps=st[d];ns++}}catch(e){fails.push('Steps failed ('+e.message+')')}
   try{const sl=await gSleep(from,to);for(const d in sl){dly(d).sleep=r1(sl[d]/60);nl++}}catch(e){fails.push('Sleep failed ('+e.message+')')}
-  try{const ex=await gExercise(from,to);for(let i=0;i<14;i++){const d=addDays(today(),-i);if(ex[d]){dly(d).fit=ex[d];nw+=ex[d].filter(isStrength).length}else if(S.daily[d])delete S.daily[d].fit}}catch(e){fails.push('Workouts failed ('+e.message+')')}
+  try{const ex=await gExercise(from,to);const all=Object.values(ex).flat();found=' Google sent '+all.length+' exercise sessions'+(all.length?': '+[...new Set(all.map(x=>x.name+' ['+x.type+']'))].join(', '):'')+'.';for(let i=0;i<14;i++){const d=addDays(today(),-i);if(ex[d]){dly(d).fit=ex[d];nw+=ex[d].filter(isStrength).length}else if(S.daily[d])delete S.daily[d].fit}}catch(e){fails.push('Workouts failed ('+e.message+')')}
   if(ns||nl||nw){const n=new Date();S.gsync=fd(today())+', '+pad(n.getHours())+':'+pad(n.getMinutes());save()}
-  if(ui.sheet&&ui.sheet.t==='csteps'){gBusy=false;gMsg=fails.join('. ')||`Synced: steps for ${ns} days, sleep for ${nl} nights, ${nw} weights sessions.`;render();renderSheet();return}
-  gSay(fails.join('. ')||`Synced: steps for ${ns} days, sleep for ${nl} nights, ${nw} weights sessions.`)}
+  if(ui.sheet&&ui.sheet.t==='csteps'){gBusy=false;gMsg=(fails.join('. ')||`Synced: steps for ${ns} days, sleep for ${nl} nights, ${nw} weights sessions.`)+found;render();renderSheet();return}
+  gSay((fails.join('. ')||`Synced: steps for ${ns} days, sleep for ${nl} nights, ${nw} weights sessions.`)+found)}
 
 /* scale an ingredient line (written for 2 adults + 1 child = 2.5 portions) */
 function scaleIng(txt,f){if(f===1)return txt;
