@@ -355,7 +355,7 @@ function prevSets(exId,beforeDate){ // most recent completed session before date
     const e=l.exercises.find(x=>x.ex===exId&&x.sets.length);if(e)return{sets:e.sets,log:l}}return null}
 function fitem(e){ // food log entry -> numbers
   const q=e.qty||1;
-  if(e.quick)return{name:e.quick.name||'Quick log',sub:'Quick log',kcal:e.quick.kcal,p:e.quick.p,c:e.quick.c,f:e.quick.f};
+  if(e.quick)return{name:e.quick.name||'Quick log',sub:e.quick.sub||'Quick log',kcal:e.quick.kcal,p:e.quick.p,c:e.quick.c,f:e.quick.f};
   if(e.meal){const m=S.meals[e.meal];if(!m)return{name:'(deleted)',sub:'',kcal:0,p:0,c:0,f:0};const t=mealTot(m);return{name:m.name,sub:q+' × meal',kcal:t.kcal*q,p:t.p*q,c:t.c*q,f:t.f*q}}
   const f=S.foods[e.food];if(!f)return{name:'(deleted food)',sub:'',kcal:0,p:0,c:0,f:0};
   return{name:f.name,sub:(q!==1?q+' × ':'')+f.unit+(f.brand?' · '+f.brand:''),kcal:f.kcal*q,p:f.p*q,c:f.c*q,f:f.f*q}}
@@ -459,7 +459,7 @@ function vNut(){
   ${MEALS.map(m=>{const t=mealTotals(d,m),es=(S.foodLog[d]||{})[m]||[];
     return `<div class="card"><div class="row"><b class="sp" style="font-size:17px">${m}</b><span class="pill">${Math.round(t.kcal)} kcal</span><span class="pill p">${Math.round(t.p)} P</span><button class="ib" style="color:var(--ac2)" data-a="addFood" data-m="${m}">＋</button></div>
     ${es.length?es.map((e,i)=>{const it=fitem(e);return `<button class="row" style="width:100%;text-align:left;padding:10px 0;border-top:1px solid var(--line);margin-top:8px" data-a="editEntry" data-m="${m}" data-i="${i}"><div class="sp"><div>${esc(it.name)}</div><div class="xs mut">${esc(it.sub)}</div></div><div class="sm" style="text-align:right">${Math.round(it.kcal)} kcal<div class="xs mut">${r1(it.p)} P</div></div></button>`}).join('')+`<button class="sm mut" style="margin-top:6px" data-a="saveMeal" data-m="${m}">★ Save as meal</button>`
-    :`<div class="mut sm" style="text-align:center;padding:14px 0 4px">No food logged yet<br>Tap the + button to add food</div>`}</div>`}).join('')}`;
+    :coachPlanned(d,m)?'':`<div class="mut sm" style="text-align:center;padding:14px 0 4px">No food logged yet<br>Tap the + button to add food</div>`}${coachPlanned(d,m)}</div>`}).join('')}`;
 }
 
 /* ---- Workout tab ---- */
@@ -676,6 +676,7 @@ function vSettings(){const T=S.tgt;
    <button class="btn dim" style="margin-top:8px" data-a="saveToDevice">💾 Save backup file to device</button>
    <div class="row" style="margin-top:8px;gap:8px"><button class="btn dim sm2 sp" data-a="waOpen">WhatsApp</button><button class="btn dim sm2 sp" data-a="mailOpen">Email</button></div>
    <div class="xs mut" style="margin-top:6px">If your browser cannot attach files directly, the backup downloads first — then attach it from WhatsApp/Email (buttons above open them). Storage: ${PERSISTED===true?'protected (persistent)':'standard browser storage'}.</div>
+   ${CP()?`<label class="lbl">Meal plan day 1 is on</label><input type="date" data-in="cstart" value="${CP().start}">`:''}
    <label class="btn" style="display:block;margin-top:8px;cursor:pointer">🍱 Import coach pack (adds to your data)<input type="file" accept=".json,application/json" data-in="pack" hidden></label>
    <label class="btn dim" style="display:block;margin-top:8px;cursor:pointer">⬆ Import backup<input type="file" accept=".json,application/json" data-in="import" hidden></label>
    <button class="btn red" data-a="reset" style="margin-top:6px">Reset everything</button></div>`}
@@ -947,13 +948,11 @@ const lastWaist=upTo=>{const ds=Object.keys(S.waist).filter(d=>d<=upTo).sort();c
 
 function coachTiles(d){
   if(!CP())return '';
-  const n=dayNo(d),x=S.daily[d]||{},tasks=CP().prep[n-1],done=tasks.filter((t,i)=>(x.prep||{})[i]).length,ate=planEaten(d),T=CP().targets;
+  const n=dayNo(d),x=S.daily[d]||{},tasks=CP().prep[n-1],done=tasks.filter((t,i)=>(x.prep||{})[i]).length,T=CP().targets;
   const tile=(a,ic,ok,small,main,sub)=>`<button class="chk ${ok?'done':''}" data-a="${a}" data-d="${d}"><div class="ic">${ic}</div><div class="sp"><div class="xs mut">${small}</div><div>${main}</div><div class="xs mut">${sub}</div></div><span class="mut">›</span></button>`;
-  const w=lastWaist(d),due=!w||(parse(d)-parse(w.d))/864e5>=7;
-  return tile('cMeals','🍱',ate===4,'Meal plan · Day '+n,ate+' of 4 eaten','Tap a dish for the recipe')+
-    tile('cPrep','🔪',done===tasks.length,'Meal prep',done+' of '+tasks.length+' done',esc(tasks[0]))+
+  return tile('cPrep','🔪',done===tasks.length,'Meal prep',done+' of '+tasks.length+' done',esc(tasks[0]))+
     tile('cSteps','👟',x.steps!=null,'Steps & sleep',x.steps!=null?x.steps.toLocaleString()+' steps':'Log today',x.sleep?x.sleep+' h sleep':'Target '+T.steps.toLocaleString())+
-    tile('cWaist','📏',!due,'Waist (weekly)',w?w.w+' in':'Measure',due?'Due: measure at the navel':'Next on '+fd(addDays(w.d,7)));
+    (dateOf(d)===0?tile('cWaist','📏',S.waist[d]!=null,'Waist (Sunday)',S.waist[d]!=null?S.waist[d]+' in':'Measure today','At the navel'):'');
 }
 
 /* calories out: flat estimate for rest or gym day, shifted by steps, then corrected from the weight trend */
@@ -1006,10 +1005,21 @@ function coachProg(){
     ${rows.map(r=>`<tr><td>${fd(r.d)}</td><td>${sh(r.wt,1)}</td><td>${sh(r.inn)}</td><td>${sh(r.p)}</td><td>${r.out}</td><td>${sh(r.def)}</td><td>${r.steps!=null?r.steps.toLocaleString():'–'}</td><td>${r.gym?'✓':''}</td><td>${sh(r.sleep,1)}</td></tr>`).join('')||'<tr><td colspan="9">Nothing logged yet</td></tr>'}
     <tr class="avg"><td>7-day avg</td><td>${sh(avg('wt'),1)}</td><td>${sh(avg('inn'))}</td><td>${sh(avg('p'))}</td><td>${sh(avg('out'))}</td><td>${sh(avg('def'))}</td><td>${avg('steps')==null?'–':Math.round(avg('steps')).toLocaleString()}</td><td>${rows.filter(r=>r.d>=addDays(t,-6)&&r.gym).length}</td><td>${sh(avg('sleep'),1)}</td></tr></table></div>
     <div class="xs mut" style="margin-top:8px">Out is an estimate${k?', corrected by '+(k>0?'+':'')+Math.round(k)+' kcal from your weight trend':'; it corrects itself after about 2 weeks of logs'}. Deficit shows only for fully logged days.${wk!==null?' Weight trend: '+(wk*7>0?'+':'')+(wk*7).toFixed(2)+' kg a week.':''}</div></div>
-  <div class="card"><div class="xs mut">WAIST (in)</div>${line(wpts,{})}<button class="btn dim" data-a="cWaist" data-d="${t}">Log waist</button></div>
+  <div class="card"><div class="xs mut">WAIST (in)</div>${line(wpts,{})}<button class="btn dim" data-a="cWaist" data-d="${t}">Log waist</button><div class="xs mut" style="margin-top:6px">A reminder appears on the Today tab every Sunday.</div></div>
   <div class="card"><div class="xs mut" style="margin-bottom:4px">HEALTH FOLLOW-UPS · tap when done</div>
     ${c.health.map((h,i)=>`<button class="kv" style="width:100%;text-align:left;gap:10px" data-a="cHealth" data-i="${i}"><span>${S.healthDone[i]?'✅':'⬜'}</span><span class="sp"><span class="sm">${esc(h[0])}</span><br><span class="xs mut">${esc(h[1])}${S.healthDone[i]?' · done '+fd(S.healthDone[i],1):''}</span></span></button>`).join('')}</div>`;
 }
+
+/* planned dishes shown inside each Fuel tab section */
+function coachPlanned(d,slot){
+  if(!CP()||d<CP().start)return '';
+  const n=dayNo(d);
+  return CP().days[n-1].map((m,i)=>{if(m.slot!==slot)return '';
+    const on=eatenIdx(d,slot,mealKey(n,i))>=0;
+    const recipe=`<button class="sm" style="color:var(--ac2)" data-a="cRecipe" data-d="${d}" data-i="${i}">Recipe ›</button>`;
+    if(on)return `<div style="margin-top:8px">${recipe}</div>`;
+    return `<div style="padding:10px 0 0;border-top:1px solid var(--line);margin-top:8px"><div class="xs mut">PLANNED · DAY ${n} · ${m.kcal} kcal · ${m.p} P</div><div>${esc(m.name)}</div>
+      <div class="row" style="margin-top:8px;gap:14px"><button class="btn sm2" data-a="cAte" data-d="${d}" data-i="${i}">✓ I ate this</button>${recipe}</div></div>`}).join('')}
 
 /* scale an ingredient line (written for 2 adults + 1 child = 2.5 portions) */
 function scaleIng(txt,f){if(f===1)return txt;
@@ -1021,18 +1031,13 @@ function scaleIng(txt,f){if(f===1)return txt;
 
 function coachSheet(s){
   const x=S.daily[s.d]||{},n=CP()?dayNo(s.d):0,head=t=>`<div class="row"><b class="sp" style="font-size:18px">${t}</b><button class="ib" data-a="cClose">✕</button></div>`;
-  if(s.t==='cmeals'){const ms=CP().days[n-1];
-    return head('Day '+n+' meals')+`<div class="sm mut">${ms.reduce((a,m)=>a+m.kcal,0)} kcal · ${ms.reduce((a,m)=>a+m.p,0)} g protein</div>`+
-    ms.map((m,i)=>{const on=eatenIdx(s.d,m.slot,mealKey(n,i))>=0;return `<div class="card"><button style="width:100%;text-align:left" data-a="cRecipe" data-i="${i}"><div class="xs mut">${m.slot} · ${m.kcal} kcal · ${m.p} g protein</div><div class="b">${esc(m.name)} <span style="color:var(--ac2)">recipe ›</span></div></button>
-      <button class="btn sm2 ${on?'':'dim'}" style="margin-top:8px" data-a="cAte" data-i="${i}">${on?'✓ Eaten (tap to undo)':'I ate this'}</button></div>`}).join('')+
-    `<div class="sm mut">Ate something else? Log it in the Fuel tab instead.</div><label class="lbl">Plan day 1 is on</label><input type="date" data-in="cstart" value="${CP().start}">`}
   if(s.t==='crecipe'){const m=CP().days[n-1][s.i],two=S.servings==='2';
     return head(esc(m.name))+`<div class="sm mut">Your portion: ${m.kcal} kcal · ${m.p} g protein</div>
     <div class="seg"><button class="${two?'':'on'}" data-a="cServ" data-v="2c">2 adults + child</button><button class="${two?'on':''}" data-a="cServ" data-v="2">2 adults</button></div>
     <div class="xs mut">INGREDIENTS</div>${m.ing.split('; ').filter(l=>!two||!/\(child\)/.test(l)).map(l=>`<div class="kv"><span>${esc(two?scaleIng(l.replace(/ plus [^;]*for the child/,''),m.slot==='Breakfast'?1:0.8):l)}</span></div>`).join('')}
     ${two&&m.slot==='Breakfast'?'<div class="xs mut">Topping amounts include a half share for the child.</div>':''}
     <div class="xs mut" style="margin-top:12px">METHOD</div><p>${esc(m.how)}</p><div class="xs mut">Salt to taste. Add extra chilli or pepper only to adult plates.</div>
-    <button class="btn dim" style="margin-top:10px" data-a="cBack">← Back to day ${n}</button>`}
+    <button class="btn dim" style="margin-top:10px" data-a="cClose">Close</button>`}
   if(s.t==='cprep')return head('Prep · Day '+n)+CP().prep[n-1].map((t,i)=>`<button class="kv" style="width:100%;text-align:left;gap:10px" data-a="cTick" data-i="${i}"><span>${(x.prep||{})[i]?'✅':'⬜'}</span><span class="sp">${esc(t)}</span></button>`).join('')+
     `<div class="xs mut" style="margin-top:10px">Tomorrow: ${CP().prep[n%21].slice(0,-1).map(esc).join('; ')||'only the oats'}</div>`;
   if(s.t==='csteps')return head('Steps & sleep · '+fd(s.d))+`<label class="lbl">Steps</label><input id="cst" inputmode="numeric" value="${x.steps??''}"><label class="lbl">Sleep last night (hours)</label><input id="csl" inputmode="decimal" value="${x.sleep??''}"><button class="btn" style="margin-top:12px" data-a="cSaveSteps">Save</button>`;
@@ -1040,14 +1045,13 @@ function coachSheet(s){
   return null}
 
 const cShow=(t,d)=>sheet({t,d:d||ui.date});
-A.cMeals=d=>cShow('cmeals',d.d);A.cPrep=d=>cShow('cprep',d.d);A.cSteps=d=>cShow('csteps',d.d);A.cWaist=d=>cShow('cwaist',d.d);
+A.cPrep=d=>cShow('cprep',d.d);A.cSteps=d=>cShow('csteps',d.d);A.cWaist=d=>cShow('cwaist',d.d);
 A.cClose=()=>{closeSheet();render()};
-A.cRecipe=d=>{ui.sheet={t:'crecipe',d:ui.sheet.d,i:+d.i,prev:ui.sheet};renderSheet()};
-A.cBack=()=>{ui.sheet=ui.sheet.prev;renderSheet()};
+A.cRecipe=d=>sheet({t:'crecipe',d:d.d,i:+d.i});
 A.cServ=d=>{S.servings=d.v;save();renderSheet()};
-A.cAte=d=>{const date=ui.sheet.d,n=dayNo(date),i=+d.i,m=CP().days[n-1][i],key=mealKey(n,i);
+A.cAte=d=>{const date=d.d,n=dayNo(date),i=+d.i,m=CP().days[n-1][i],key=mealKey(n,i);
   const log=S.foodLog[date]=S.foodLog[date]||{};const at=eatenIdx(date,m.slot,key);
-  if(at>=0)log[m.slot].splice(at,1);else(log[m.slot]=log[m.slot]||[]).push({plan:key,qty:1,quick:{name:m.name,kcal:m.kcal,p:m.p,c:0,f:0}});
+  if(at>=0)log[m.slot].splice(at,1);else(log[m.slot]=log[m.slot]||[]).push({plan:key,qty:1,quick:{name:m.name,sub:'Meal plan',kcal:m.kcal,p:m.p,c:0,f:0}});
   save();render()};
 A.cTick=d=>{const x=dly(ui.sheet.d);x.prep=x.prep||{};x.prep[d.i]=!x.prep[d.i];save();render()};
 A.cSaveSteps=()=>{const x=dly(ui.sheet.d),s=$('#cst').value.replace(/,/g,'').trim(),h=$('#csl').value.trim();
