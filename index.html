@@ -108,7 +108,7 @@ h1,h2,h3{letter-spacing:-.02em}
 .dlg{background:var(--card);border:1px solid rgba(255,255,255,.08);border-radius:24px;padding:20px;width:min(92vw,360px);box-shadow:0 20px 60px rgba(0,0,0,.6)}
 .top{background:rgba(12,11,16,.82);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .clog{border-collapse:collapse;font-size:12px;white-space:nowrap;width:100%}.clog th,.clog td{padding:5px 6px;text-align:right;border-bottom:1px solid var(--line)}.clog th{color:var(--mut);font-weight:500}.clog td:first-child,.clog th:first-child{text-align:left;position:sticky;left:0;background:var(--card)}.clog .avg td{font-weight:600}
-.cmenu{border-collapse:collapse;font-size:12px;width:100%;min-width:520px}.cmenu th,.cmenu td{border:1px solid var(--line);padding:6px;text-align:left;vertical-align:top}.cmenu th{color:var(--mut);font-weight:600}.cmenu td button{text-align:left;font-size:12px;width:100%}.cmenu tr.now td{background:#27224c}.cmenu td:first-child,.cmenu th:first-child{position:sticky;left:0;background:var(--card);white-space:nowrap}.cmenu tr.now td:first-child{background:#27224c}
+.cmenu{border-collapse:collapse;font-size:12px;width:100%;min-width:1150px}.cmenu td{min-width:150px}.cmenu td.prep{min-width:200px}.cmenu td:first-child{min-width:0}.cmenu th,.cmenu td{border:1px solid var(--line);padding:6px;text-align:left;vertical-align:top}.cmenu th{color:var(--mut);font-weight:600}.cmenu td button{text-align:left;font-size:12px;width:100%}.cmenu tr.now td{background:#27224c}.cmenu td:first-child,.cmenu th:first-child{position:sticky;left:0;background:var(--card);white-space:nowrap}.cmenu tr.now td:first-child{background:#27224c}
 </style>
 </head>
 <body>
@@ -1025,7 +1025,7 @@ function coachPlanned(d,slot){
       <div class="row" style="margin-top:8px;gap:14px"><button class="btn sm2" data-a="cAte" data-d="${d}" data-i="${i}">✓ I ate this</button>${recipe}</div></div>`}).join('')}
 
 /* Google Health sync: browser-only sign-in; the access token is held in memory and never saved */
-const APPV=17;
+const APPV=18;
 const GCID='810373030095-lssjam3njmu4muq1fk2mku7it1rp4i4h.apps.googleusercontent.com';
 const GSCOPE='https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly https://www.googleapis.com/auth/googlehealth.sleep.readonly';
 const GAPI='https://health.googleapis.com/v4/users/me/dataTypes/';
@@ -1090,36 +1090,59 @@ async function gPull(){gBusy=true;gMsg='';gRedraw();
 
 /* weekly menu: days down, meals across, shareable as a picture */
 const MCOLS=['Breakfast','Lunch','Snacks','Dinner'];
+/* prep to DO on a date (mostly for later meals), with plan day numbers turned into weekdays */
+function menuPrep(d){
+  if(d<addDays(CP().start,-1))return[];
+  const n=dayNo(d),when=k=>{const x=addDays(d,((+k-n)%21+21)%21);return DOW[dateOf(x)]+' '+parse(x).getDate()};
+  return CP().prep[n-1].filter(t=>d>=CP().start||/^Tonight/.test(t)).map(t=>t.replace(/\bday (\d+)/gi,(m,k)=>when(k)))}
+const isOatsBase=(l,i,all)=>i<=all.findIndex(x=>/honey/i.test(x));
+/* ingredient lines for the chosen household size */
+function servLines(ing,breakfast){const two=S.servings==='2';
+  return ing.filter(l=>!two||!/\(child\)/.test(l)).map(l=>two?scaleIng(l.replace(/ plus [^;]*for the child/,''),breakfast?1:0.8):l)}
 function menuWeek(){const s=addDays(today(),-((dateOf(today())+6)%7)+(ui.mw||0)*7);
   return[...Array(7)].map((_,i)=>{const d=addDays(s,i),n=d>=CP().start?dayNo(d):0;
-    return{d,n,meals:MCOLS.map(slot=>{if(!n)return null;const i=CP().days[n-1].findIndex(m=>m.slot===slot);if(i<0)return null;
-      return{i,name:CP().days[n-1][i].name.replace('Overnight oats: ','Oats: ')}})}})}
+    return{d,n,prep:menuPrep(d),meals:MCOLS.map(slot=>{if(!n)return null;const i=CP().days[n-1].findIndex(m=>m.slot===slot);if(i<0)return null;
+      const m=CP().days[n-1][i],ing=m.ing.split('; '),oats=slot==='Breakfast';
+      return{i,name:m.name.replace('Overnight oats: ','Oats: '),
+        ing:oats?'Oats base + '+servLines(ing.filter((l,j,a)=>!isOatsBase(l,j,a)),true).join(', '):servLines(ing,false).join(', '),
+        how:oats?'Soak overnight; add topping in the morning.':m.how}})}})}
 const menuTitle=w=>'Menu · '+fd(w[0].d)+' to '+fd(w[6].d,1);
-function vMenu(){const w=menuWeek();
+const menuFor=()=>S.servings==='2'?'2 adults':'2 adults + 1 child';
+const oatsBase=()=>servLines(CP().days[0][0].ing.split('; ').filter(isOatsBase),true).join(', ');
+function vMenu(){const w=menuWeek(),two=S.servings==='2';
   return `<div class="top">${backBtn}<div class="ttl">Weekly menu</div><div style="width:38px"></div></div>
   <div class="row"><button class="ib" data-a="cWeek" data-n="-1">‹</button><button class="sp b" data-a="cWeek" data-n="0">${fd(w[0].d)} - ${fd(w[6].d)}</button><button class="ib" data-a="cWeek" data-n="1">›</button></div>
-  <div class="card" style="padding:8px;overflow-x:auto"><table class="cmenu"><tr><th>Day</th>${MCOLS.map(x=>`<th>${x}</th>`).join('')}</tr>
-  ${w.map(r=>`<tr class="${r.d===today()?'now':''}"><td><b>${DOW[dateOf(r.d)]}</b><br>${fd(r.d)}</td>${r.meals.map(m=>`<td>${m?`<button data-a="cRecipe" data-d="${r.d}" data-i="${m.i}">${esc(m.name)}</button>`:'–'}</td>`).join('')}</tr>`).join('')}</table></div>
-  <div class="xs mut">Tap a dish for its recipe. Swipe the table sideways to see every meal.</div>
+  <div class="seg"><button class="${two?'':'on'}" data-a="cMenuServ" data-v="2c">2 adults + child</button><button class="${two?'on':''}" data-a="cMenuServ" data-v="2">2 adults</button></div>
+  <div class="xs mut" style="margin-bottom:6px"><b>Oats base, every day:</b> ${esc(oatsBase())}</div>
+  <div class="card" style="padding:8px;overflow-x:auto"><table class="cmenu"><tr><th>Day</th>${MCOLS.map(x=>`<th>${x}</th>`).join('')}<th>Prep to do this day</th></tr>
+  ${w.map(r=>`<tr class="${r.d===today()?'now':''}"><td><b>${DOW[dateOf(r.d)]}</b><br>${fd(r.d)}</td>${r.meals.map(m=>`<td>${m?`<button data-a="cRecipe" data-d="${r.d}" data-i="${m.i}"><b>${esc(m.name)}</b><br>${esc(m.ing)}<br><span class="mut">${esc(m.how)}</span></button>`:'–'}</td>`).join('')}<td class="prep">${r.prep.length?r.prep.map(t=>'• '+esc(t)).join('<br>'):'–'}</td></tr>`).join('')}</table></div>
+  <div class="xs mut">Swipe the table sideways to see every column.</div>
   <button class="btn" style="margin-top:12px" data-a="cShareMenu">⤴ Share as image</button>`}
 function menuCanvas(w){
-  const cols=[170,340,400,340,330],pad2=18,lh=36,head=110,th=64,W=cols.reduce((a,b)=>a+b,0)+48;
+  const cols=[150,310,520,390,430,430],pad2=16,head=190,th=64,W=cols.reduce((a,b)=>a+b,0)+48;
   const cv=document.createElement('canvas'),x=cv.getContext('2d');
   const font=(px,b)=>`${b?'700':'400'} ${px}px system-ui,-apple-system,Segoe UI,Roboto,sans-serif`;
-  const wrap=(t,max)=>{const out=[];let l='';for(const word of t.split(' ')){const n=l?l+' '+word:word;if(l&&x.measureText(n).width>max){out.push(l);l=word}else l=n}if(l)out.push(l);return out};
-  x.font=font(27);
-  const rows=w.map(r=>{const cells=r.meals.map((m,i)=>wrap(m?m.name:'–',cols[i+1]-pad2*2));return{r,cells,h:Math.max(2,...cells.map(c=>c.length))*lh+pad2*2}});
+  const styles={name:[27,1,'#1d1b2e',35],ing:[24,0,'#1d1b2e',31],how:[23,0,'#6b6785',30]};
+  const wrap=(t,max,st)=>{x.font=font(styles[st][0],styles[st][1]);const out=[];let l='';
+    for(const word of t.split(' ')){const n=l?l+' '+word:word;if(l&&x.measureText(n).width>max){out.push([l,st]);l=word}else l=n}if(l)out.push([l,st]);return out};
+  const rows=w.map(r=>{const cells=r.meals.map((m,i)=>{const max=cols[i+1]-pad2*2;return m?[...wrap(m.name,max,'name'),...wrap(m.ing,max,'ing'),...wrap(m.how,max,'how')]:wrap('–',max,'ing')});
+    cells.push(r.prep.length?r.prep.flatMap(t=>wrap('• '+t,cols[5]-pad2*2,'ing')):wrap('–',cols[5]-pad2*2,'ing'));
+    return{r,cells,h:Math.max(80,...cells.map(c=>c.reduce((a,l)=>a+styles[l[1]][3],0)))+pad2*2}});
   cv.width=W;cv.height=head+th+rows.reduce((a,r)=>a+r.h,0)+24;
   x.textBaseline='top';x.fillStyle='#ffffff';x.fillRect(0,0,cv.width,cv.height);
-  x.fillStyle='#1d1b2e';x.font=font(42,1);x.fillText(menuTitle(w),24,34);
+  x.fillStyle='#1d1b2e';x.font=font(44,1);x.fillText(menuTitle(w),24,28);
+  x.font=font(26);x.fillText('Quantities for '+menuFor()+'. Salt to taste.',24,90);
+  wrap('Oats base, every day: '+oatsBase(),W-48,'ing').forEach((l,i)=>{x.font=font(24);x.fillText(l[0],24,126+i*30)});
   let y=head;x.fillStyle='#4b3fa8';x.fillRect(24,y,W-48,th);x.fillStyle='#ffffff';x.font=font(27,1);
-  let cx=24;['Day',...MCOLS].forEach((t,i)=>{x.fillText(t,cx+pad2,y+18);cx+=cols[i]});y+=th;
+  let cx=24;['Day',...MCOLS,'Prep to do this day'].forEach((t,i)=>{x.fillText(t,cx+pad2,y+18);cx+=cols[i]});y+=th;
   rows.forEach((row,k)=>{x.fillStyle=k%2?'#f3f1fb':'#ffffff';x.fillRect(24,y,W-48,row.h);
-    x.fillStyle='#1d1b2e';x.font=font(29,1);x.fillText(DOW[dateOf(row.r.d)],24+pad2,y+pad2);x.font=font(24);x.fillText(fd(row.r.d),24+pad2,y+pad2+lh);
-    x.font=font(27);let cx=24+cols[0];row.cells.forEach((lines,i)=>{lines.forEach((l,j)=>x.fillText(l,cx+pad2,y+pad2+j*lh));cx+=cols[i+1]});
+    x.fillStyle='#fff6dd';x.fillRect(W-24-cols[5],y,cols[5],row.h);
+    x.fillStyle='#1d1b2e';x.font=font(30,1);x.fillText(DOW[dateOf(row.r.d)],24+pad2,y+pad2);x.font=font(25);x.fillText(fd(row.r.d),24+pad2,y+pad2+38);
+    let cx=24+cols[0];row.cells.forEach((lines,i)=>{let ly=y+pad2;lines.forEach(([t,st])=>{const[px,bd,col,lh]=styles[st];x.font=font(px,bd);x.fillStyle=col;x.fillText(t,cx+pad2,ly);ly+=lh});cx+=cols[i+1]});
     x.strokeStyle='#d9d5ee';x.lineWidth=2;x.strokeRect(24,y,W-48,row.h);y+=row.h});
   x.strokeStyle='#d9d5ee';let gx=24;cols.slice(0,-1).forEach(cw=>{gx+=cw;x.beginPath();x.moveTo(gx,head+th);x.lineTo(gx,y);x.stroke()});
   return cv}
+A.cMenuServ=d=>{S.servings=d.v;save();render()};
 A.cMenu=()=>{ui.mw=0;go({t:'cmenu'})};
 A.cWeek=d=>{ui.mw=+d.n?(ui.mw||0)+ +d.n:0;render()};
 A.cShareMenu=()=>{const w=menuWeek();menuCanvas(w).toBlob(async b=>{if(!b)return toast('Could not create the image');
