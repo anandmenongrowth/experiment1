@@ -108,6 +108,7 @@ h1,h2,h3{letter-spacing:-.02em}
 .dlg{background:var(--card);border:1px solid rgba(255,255,255,.08);border-radius:24px;padding:20px;width:min(92vw,360px);box-shadow:0 20px 60px rgba(0,0,0,.6)}
 .top{background:rgba(12,11,16,.82);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .clog{border-collapse:collapse;font-size:12px;white-space:nowrap;width:100%}.clog th,.clog td{padding:5px 6px;text-align:right;border-bottom:1px solid var(--line)}.clog th{color:var(--mut);font-weight:500}.clog td:first-child,.clog th:first-child{text-align:left;position:sticky;left:0;background:var(--card)}.clog .avg td{font-weight:600}
+.cmenu{border-collapse:collapse;font-size:12px;width:100%;min-width:520px}.cmenu th,.cmenu td{border:1px solid var(--line);padding:6px;text-align:left;vertical-align:top}.cmenu th{color:var(--mut);font-weight:600}.cmenu td button{text-align:left;font-size:12px;width:100%}.cmenu tr.now td{background:#27224c}.cmenu td:first-child,.cmenu th:first-child{position:sticky;left:0;background:var(--card);white-space:nowrap}.cmenu tr.now td:first-child{background:#27224c}
 </style>
 </head>
 <body>
@@ -413,7 +414,7 @@ const IC=p=>`<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke=
 const NAVI=[['dash',IC('<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>'),'Today'],['nut',IC('<path d="M6 3v7a3 3 0 0 0 3 3v8M9 3v7M12 3v7a3 3 0 0 1-3 3"/><path d="M18 3c-2 2-3.5 5-3.5 8H18v10"/>'),'Fuel'],['wk',IC('<path d="M3 9v6M6 7v10M18 7v10M21 9v6M6 12h12"/>'),'Train'],['prog',IC('<path d="M4 20V11M10 20V4M16 20v-6M22 20H2"/>'),'Progress']];
 function render(keep=true){
   const y=scrollY;const v=topv();let h;
-  if(v){h=({preview:vPreview,active:vActive,summary:vSummary,exercise:vExercise,weditor:vWEditor,settings:vSettings,foods:vFoods,programs:vPrograms,plan:vPlan,celebrate:vCelebrate,weekly:vWeekly})[v.t](v)}
+  if(v){h=({preview:vPreview,active:vActive,summary:vSummary,exercise:vExercise,weditor:vWEditor,settings:vSettings,foods:vFoods,programs:vPrograms,plan:vPlan,celebrate:vCelebrate,weekly:vWeekly,cmenu:vMenu})[v.t](v)}
   else{h=({dash:vDash,nut:vNut,wk:vWk,prog:vProg})[ui.tab]()+
     `<div class="nav"><div>${NAVI.map(n=>`<button class="${ui.tab===n[0]?'on':''}" data-a="tab" data-t="${n[0]}">${n[1]}<span>${n[2]}</span></button>`).join('')}</div></div>`}
   $('#app').innerHTML=h;
@@ -455,6 +456,7 @@ function vNut(){
    <div><span class="big">${cal}</span> <span class="mut">/ ${T.calMin}-${T.calMax} kcal</span></div>
    <div class="bar ${tot.kcal>T.calMax?'over':''}" style="margin:12px 0 14px"><i style="width:${Math.min(100,tot.kcal/T.calMax*100)}%"></i></div>
    <div class="row" style="gap:14px">${mac('Protein',tot.p,T.p)}${mac('Carbs',tot.c,T.c)}${mac('Fat',tot.f,T.f)}</div></div>
+  ${CP()?'<button class="btn dim" style="margin-top:4px" data-a="cMenu">🗓 This week\'s menu</button>':''}
   <div class="row" style="margin:16px 0 6px"><h2 class="sp" style="font-size:20px">Food Log</h2><button class="ib" data-a="foodsMgr" title="My foods">⚙</button><button class="ib" data-a="copyPrev" title="Copy previous day">⧉</button></div>
   ${MEALS.map(m=>{const t=mealTotals(d,m),es=(S.foodLog[d]||{})[m]||[];
     return `<div class="card"><div class="row"><b class="sp" style="font-size:17px">${m}</b><span class="pill">${Math.round(t.kcal)} kcal</span><span class="pill p">${Math.round(t.p)} P</span><button class="ib" style="color:var(--ac2)" data-a="addFood" data-m="${m}">＋</button></div>
@@ -1023,7 +1025,7 @@ function coachPlanned(d,slot){
       <div class="row" style="margin-top:8px;gap:14px"><button class="btn sm2" data-a="cAte" data-d="${d}" data-i="${i}">✓ I ate this</button>${recipe}</div></div>`}).join('')}
 
 /* Google Health sync: browser-only sign-in; the access token is held in memory and never saved */
-const APPV=15;
+const APPV=16;
 const GCID='810373030095-lssjam3njmu4muq1fk2mku7it1rp4i4h.apps.googleusercontent.com';
 const GSCOPE='https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly https://www.googleapis.com/auth/googlehealth.sleep.readonly';
 const GAPI='https://health.googleapis.com/v4/users/me/dataTypes/';
@@ -1085,6 +1087,43 @@ async function gPull(){gBusy=true;gMsg='';gRedraw();
   if(ns||nl||nw){const n=new Date();S.gsync=fd(today())+', '+pad(n.getHours())+':'+pad(n.getMinutes());save()}
   if(ui.sheet&&ui.sheet.t==='csteps'){gBusy=false;gMsg=(fails.join('. ')||`Synced: steps for ${ns} days, sleep for ${nl} nights, ${nw} weights sessions.`)+found;render();renderSheet();return}
   gSay((fails.join('. ')||`Synced: steps for ${ns} days, sleep for ${nl} nights, ${nw} weights sessions.`)+found)}
+
+/* weekly menu: days down, meals across, shareable as a picture */
+const MCOLS=['Breakfast','Lunch','Snacks','Dinner'];
+function menuWeek(){const s=addDays(today(),-dateOf(today())+(ui.mw||0)*7);
+  return[...Array(7)].map((_,i)=>{const d=addDays(s,i),n=d>=CP().start?dayNo(d):0;
+    return{d,n,meals:MCOLS.map(slot=>{if(!n)return null;const i=CP().days[n-1].findIndex(m=>m.slot===slot);if(i<0)return null;
+      return{i,name:CP().days[n-1][i].name.replace('Overnight oats: ','Oats: ')}})}})}
+const menuTitle=w=>'Menu · '+fd(w[0].d)+' to '+fd(w[6].d,1);
+function vMenu(){const w=menuWeek();
+  return `<div class="top">${backBtn}<div class="ttl">Weekly menu</div><div style="width:38px"></div></div>
+  <div class="row"><button class="ib" data-a="cWeek" data-n="-1">‹</button><button class="sp b" data-a="cWeek" data-n="0">${fd(w[0].d)} - ${fd(w[6].d)}</button><button class="ib" data-a="cWeek" data-n="1">›</button></div>
+  <div class="card" style="padding:8px;overflow-x:auto"><table class="cmenu"><tr><th>Day</th>${MCOLS.map(x=>`<th>${x}</th>`).join('')}</tr>
+  ${w.map(r=>`<tr class="${r.d===today()?'now':''}"><td><b>${DOW[dateOf(r.d)]}</b><br>${fd(r.d)}</td>${r.meals.map(m=>`<td>${m?`<button data-a="cRecipe" data-d="${r.d}" data-i="${m.i}">${esc(m.name)}</button>`:'–'}</td>`).join('')}</tr>`).join('')}</table></div>
+  <div class="xs mut">Tap a dish for its recipe. Swipe the table sideways to see every meal.</div>
+  <button class="btn" style="margin-top:12px" data-a="cShareMenu">⤴ Share as image</button>`}
+function menuCanvas(w){
+  const cols=[170,340,400,340,330],pad2=18,lh=36,head=110,th=64,W=cols.reduce((a,b)=>a+b,0)+48;
+  const cv=document.createElement('canvas'),x=cv.getContext('2d');
+  const font=(px,b)=>`${b?'700':'400'} ${px}px system-ui,-apple-system,Segoe UI,Roboto,sans-serif`;
+  const wrap=(t,max)=>{const out=[];let l='';for(const word of t.split(' ')){const n=l?l+' '+word:word;if(l&&x.measureText(n).width>max){out.push(l);l=word}else l=n}if(l)out.push(l);return out};
+  x.font=font(27);
+  const rows=w.map(r=>{const cells=r.meals.map((m,i)=>wrap(m?m.name:'–',cols[i+1]-pad2*2));return{r,cells,h:Math.max(2,...cells.map(c=>c.length))*lh+pad2*2}});
+  cv.width=W;cv.height=head+th+rows.reduce((a,r)=>a+r.h,0)+24;
+  x.textBaseline='top';x.fillStyle='#ffffff';x.fillRect(0,0,cv.width,cv.height);
+  x.fillStyle='#1d1b2e';x.font=font(42,1);x.fillText(menuTitle(w),24,34);
+  let y=head;x.fillStyle='#4b3fa8';x.fillRect(24,y,W-48,th);x.fillStyle='#ffffff';x.font=font(27,1);
+  let cx=24;['Day',...MCOLS].forEach((t,i)=>{x.fillText(t,cx+pad2,y+18);cx+=cols[i]});y+=th;
+  rows.forEach((row,k)=>{x.fillStyle=k%2?'#f3f1fb':'#ffffff';x.fillRect(24,y,W-48,row.h);
+    x.fillStyle='#1d1b2e';x.font=font(29,1);x.fillText(DOW[dateOf(row.r.d)],24+pad2,y+pad2);x.font=font(24);x.fillText(fd(row.r.d),24+pad2,y+pad2+lh);
+    x.font=font(27);let cx=24+cols[0];row.cells.forEach((lines,i)=>{lines.forEach((l,j)=>x.fillText(l,cx+pad2,y+pad2+j*lh));cx+=cols[i+1]});
+    x.strokeStyle='#d9d5ee';x.lineWidth=2;x.strokeRect(24,y,W-48,row.h);y+=row.h});
+  x.strokeStyle='#d9d5ee';let gx=24;cols.slice(0,-1).forEach(cw=>{gx+=cw;x.beginPath();x.moveTo(gx,head+th);x.lineTo(gx,y);x.stroke()});
+  return cv}
+A.cMenu=()=>{ui.mw=0;go({t:'cmenu'})};
+A.cWeek=d=>{ui.mw=+d.n?(ui.mw||0)+ +d.n:0;render()};
+A.cShareMenu=()=>{const w=menuWeek();menuCanvas(w).toBlob(async b=>{if(!b)return toast('Could not create the image');
+  const r=await shareBlob(b,'menu-'+w[0].d+'.png',menuTitle(w));if(r==='downloaded')toast('Image saved to Downloads')},'image/png')};
 
 /* scale an ingredient line (written for 2 adults + 1 child = 2.5 portions) */
 function scaleIng(txt,f){if(f===1)return txt;
